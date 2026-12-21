@@ -1,4 +1,7 @@
+import av
 import cv2
+import mediapipe as mp
+import numpy as np
 import os
 import threading
 from streamlit_webrtc import VideoProcessorBase
@@ -161,4 +164,67 @@ class VideoProcessorClass(VideoProcessorBase):
             2,
         )
 
+    def _draw_no_pose_warnings(self, img):
+        cv2.putText(
+            img,
+            "NO POSE DETECTED",
+            (30, 50),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0, 255, 0),
+            2,
+            cv2.LINE_AA,
+        )
+
+        cv2.putText(
+            img,
+            "PLEASE FACE THE CAMERA",
+            (30, 100),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0, 255, 0),
+            2,
+            cv2.LINE_AA,
+        )
         
+    def receive_video(self, frame):
+        image = np.asarray(
+            cv2.flip(frame.to_ndarray(format="bgr24"), 1),
+            dtype=np.uint8
+        )
+
+        mp_image = mp.Image(
+            image_format=mp.ImageFormat.SRGB,
+            data=cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+        )
+
+        self._frame_timestamps_ms += 30
+        result = self._landmarker.detect_for_video(mp_image, self._frame_timestamps_ms)
+
+        if result.pose_landmarks:
+            landmarks = result.pose_landmarks[0]
+
+            self._draw_skeleton(image, landmarks)
+
+            ex_type = self.get_exercise()
+
+            detector = self._detectors.get(ex_type)
+
+            if detector:
+                metrics = detector.process(landmarks)
+
+                metrics["pose_detected"] = True
+
+                self._draw_overlays(image, metrics, ex_type)
+
+                self.set_latest_metrics(metrics)
+        else:
+            self._draw_no_pose_warnings(image)
+            
+            with self._lock:
+                if self._latest_metrics is not None:
+                    self._latest_metrics["pose_detected"] = False
+                else:
+                    self._latest_metrics = {"pose_detected": False}
+
+        return av.VideoFrame.from_ndarray(image, format="bgr24")    
