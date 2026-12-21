@@ -187,7 +187,7 @@ class VideoProcessorClass(VideoProcessorBase):
             cv2.LINE_AA,
         )
         
-    def receive_video(self, frame):
+    def recv(self, frame):
         image = np.asarray(
             cv2.flip(frame.to_ndarray(format="bgr24"), 1),
             dtype=np.uint8
