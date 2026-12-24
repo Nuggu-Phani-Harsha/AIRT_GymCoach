@@ -104,6 +104,16 @@ def main():
 
             if end_session_button:
                 st.session_state.workout_started = False
+                
+                if st.session_state.voice_pipeline:
+                    result = st.session_state.voice_pipeline.process_event(
+                        event="workout_completed",
+                        exercise=exercise,
+                        metrics={}
+                    )
+                    if result:
+                        st.session_state.audio_to_play, st.session_state.coach_feedback = result
+
                 st.rerun()
 
         if workout_started:
@@ -241,8 +251,6 @@ def main():
             st.table(agg_df, border="horizontal")
         else:
             st.info("No workout history found.")
-
-
 
 if __name__ == "__main__":
     main()
