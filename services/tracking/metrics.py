@@ -25,6 +25,11 @@ def sync_metrics_update(context):
         return
     
     reps = latest_metrics.get("reps")
+    if reps is None:
+        reps = st.session_state.get("reps")
+    if reps is None:
+        reps = 0
+
     st.session_state.reps = reps
 
     fields = METRICS_FIELDS.get(exercise)
